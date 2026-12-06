@@ -34,6 +34,20 @@ function escapeTextForHtml(s: string): string {
     .replace(/>/g, "&gt;");
 }
 
+/**
+ * Whether to open the connection with TLS straight away.
+ * The standard ports decide this on their own, so a mismatched EMAIL_SECURE
+ * (e.g. "true" with 587) can't cause "SSL routines: wrong version number":
+ *   465      -> implicit TLS (secure: true)
+ *   587 / 25 -> STARTTLS (secure: false; the connection is still upgraded to TLS)
+ * EMAIL_SECURE is only used for non-standard ports.
+ */
+function resolveSecure(port: number, secureEnv?: string): boolean {
+  if (port === 465) return true;
+  if (port === 587 || port === 25) return false;
+  return secureEnv?.trim().toLowerCase() === "true";
+}
+
 function getSmtpAccounts(): SmtpAccount[] {
   const accounts: SmtpAccount[] = [];
 
@@ -43,13 +57,11 @@ function getSmtpAccounts(): SmtpAccount[] {
   const pass = process.env.MAIL_PASSWORD?.trim();
   if (host && portStr && user && pass) {
     const port = parseInt(portStr, 10);
-    const secureEnv = process.env.EMAIL_SECURE?.trim().toLowerCase();
     accounts.push({
       name: "SMTP",
       host,
       port,
-      // 465 = implicit TLS; 587 = STARTTLS (secure: false, still encrypted)
-      secure: secureEnv ? secureEnv === "true" : port === 465,
+      secure: resolveSecure(port, process.env.EMAIL_SECURE),
       user,
       pass,
       from: user,
@@ -64,7 +76,7 @@ function getSmtpAccounts(): SmtpAccount[] {
       name: "Brevo SMTP",
       host: process.env.BREVO_SMTP_HOST?.trim() || "smtp-relay.brevo.com",
       port,
-      secure: port === 465,
+      secure: resolveSecure(port),
       user: brevoUser,
       pass: brevoKey,
       from: process.env.BREVO_SENDER_EMAIL?.trim() || brevoUser,
