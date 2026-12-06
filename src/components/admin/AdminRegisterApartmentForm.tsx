@@ -146,6 +146,10 @@ export default function AdminRegisterApartmentForm() {
   const totalSteps = 4;
 
   const [localAddress, setLocalAddress] = useState("");
+
+  /** Text in the optional Google search box (separate from the typed address). */
+
+  const [locationSearch, setLocationSearch] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
   const [pincode, setPincode] = useState("");
@@ -182,13 +186,9 @@ export default function AdminRegisterApartmentForm() {
       localAddress.trim().length >= 3 &&
       !!city.trim() &&
       !!state.trim() &&
-      /^\d{5,10}$/.test(pincode.trim()) &&
-      mapLat != null &&
-      mapLng != null &&
-      Number.isFinite(mapLat) &&
-      Number.isFinite(mapLng)
+      /^\d{5,10}$/.test(pincode.trim())
     );
-  }, [localAddress, city, state, pincode, mapLat, mapLng]);
+  }, [localAddress, city, state, pincode]);
 
   const isStep1BasicsComplete = useMemo(() => {
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((ownerEmail ?? "").trim());
@@ -234,7 +234,7 @@ export default function AdminRegisterApartmentForm() {
     }
     if (step === 2) {
       if (!isStep2LocationComplete) {
-        toast.error("Complete address, pincode, and map pin.");
+        toast.error("Complete address, city, state, and pincode.");
         return;
       }
       setStep(3);
@@ -291,16 +291,6 @@ export default function AdminRegisterApartmentForm() {
       setStep(1);
       return;
     }
-    if (
-      mapLat == null ||
-      mapLng == null ||
-      !Number.isFinite(mapLat) ||
-      !Number.isFinite(mapLng)
-    ) {
-      toast.error("Map coordinates required.");
-      setStep(2);
-      return;
-    }
     if ((form.description ?? "").trim().length < LISTING_MIN_DESCRIPTION_LENGTH) {
       toast.error("Description too short.");
       setStep(3);
@@ -333,8 +323,11 @@ export default function AdminRegisterApartmentForm() {
       fd.append("availableFor", form.availableFor);
       fd.append("category", form.category);
       fd.append("membershipPlan", selectedPlan);
-      fd.append("latitude", String(mapLat));
-      fd.append("longitude", String(mapLng));
+      // Map pin is optional: only send coordinates when one was set.
+      if (mapLat != null && mapLng != null && Number.isFinite(mapLat) && Number.isFinite(mapLng)) {
+        fd.append("latitude", String(mapLat));
+        fd.append("longitude", String(mapLng));
+      }
       selectedImages.forEach((file) => fd.append("image", file));
 
       const res = await axios.post("/api/admin/apartment/create", fd, {
@@ -533,10 +526,12 @@ export default function AdminRegisterApartmentForm() {
           <>
             <h2 className="text-2xl font-bold text-gray-800">Location</h2>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Search (Google)</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Search (Google) <span className="font-normal text-gray-500">(optional)</span>
+              </label>
               <GooglePlacesAutocomplete
-                value={localAddress}
-                onChange={(v) => setLocalAddress(v)}
+                value={locationSearch}
+                onChange={(v) => setLocationSearch(v)}
                 onPlaceSelected={(place) => {
                   setLocalAddress(place.address);
                   setCity(place.city);
@@ -546,6 +541,18 @@ export default function AdminRegisterApartmentForm() {
                   setMapLng(place.lng);
                 }}
                 placeholder="Search property location..."
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                Pick a suggestion to fill the fields below, or type the address manually.
+              </p>
+            </div>
+            <div>
+              <label className="text-sm font-semibold text-gray-700 mb-2 block">Street / Area Address *</label>
+              <input
+                value={localAddress}
+                onChange={(e) => setLocalAddress(e.target.value)}
+                placeholder="e.g., 12, Talwandi Main Road, near City Mall"
+                className="w-full px-4 py-3 border rounded-lg"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -574,6 +581,9 @@ export default function AdminRegisterApartmentForm() {
                 className="w-full px-4 py-3 border rounded-lg"
               />
             </div>
+            <p className="text-sm font-semibold text-gray-700">
+              Map pin <span className="font-normal text-gray-500">(optional)</span>
+            </p>
             <GoogleMapPicker
               onLocationSelect={(loc) => {
                 setLocalAddress(loc.address);

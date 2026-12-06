@@ -107,6 +107,10 @@ const EditApartment: React.FC = () => {
   const [furnitures, setFurniture] = useState<string[]>([]);
 
   const [localAddress, setLocalAddress] = useState("");
+
+  /** Text in the optional Google search box (separate from the typed address). */
+
+  const [locationSearch, setLocationSearch] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
   const [pincode, setPincode] = useState("");
@@ -491,11 +495,11 @@ const EditApartment: React.FC = () => {
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Search Location * (Google Maps)
+                  Search Location <span className="font-normal text-gray-500">(optional)</span>
                 </label>
                 <GooglePlacesAutocomplete
-                  value={localAddress}
-                  onChange={(value) => setLocalAddress(value)}
+                  value={locationSearch}
+                  onChange={(value) => setLocationSearch(value)}
                   onPlaceSelected={(place) => {
                     setLocalAddress(place.address);
                     setCity(place.city);
@@ -507,8 +511,21 @@ const EditApartment: React.FC = () => {
                   placeholder="Search for your property location..."
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Start typing to see location suggestions from Google Maps
+                  Pick a suggestion to fill the fields below, or just type the address manually.
                 </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Street / Area Address *
+                </label>
+                <input
+                  value={localAddress}
+                  onChange={(e) => setLocalAddress(e.target.value)}
+                  placeholder="e.g., 12, Talwandi Main Road, near City Mall"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                  required
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -566,7 +583,7 @@ const EditApartment: React.FC = () => {
             {/* Google Map Picker */}
             <div>
               <h3 className="text-lg font-semibold text-gray-800 mb-3">
-                📍 Mark Location on Map
+                📍 Mark Location on Map <span className="text-sm font-normal text-gray-500">(optional)</span>
               </h3>
               <GoogleMapPicker
                 onLocationSelect={(location) => {

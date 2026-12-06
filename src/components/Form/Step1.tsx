@@ -142,6 +142,10 @@ const Step1: React.FC = () => {
   const [brokerQuota, setBrokerQuota] = useState<BrokerListingQuota | null>(null);
 
   const [localAddress, setLocalAddress] = useState("");
+
+  /** Text in the optional Google search box (separate from the typed address). */
+
+  const [locationSearch, setLocationSearch] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
   const [pincode, setPincode] = useState("");
@@ -328,13 +332,9 @@ const Step1: React.FC = () => {
       localAddress.trim().length >= 3 &&
       !!city.trim() &&
       !!state.trim() &&
-      /^\d{5,10}$/.test(pincode.trim()) &&
-      mapLat != null &&
-      mapLng != null &&
-      Number.isFinite(mapLat) &&
-      Number.isFinite(mapLng)
+      /^\d{5,10}$/.test(pincode.trim())
     );
-  }, [localAddress, city, state, pincode, mapLat, mapLng]);
+  }, [localAddress, city, state, pincode]);
 
   const isStep1BasicsComplete = useMemo(() => {
     const nameOk = (apartmentName ?? "").trim().length > 0;
@@ -512,17 +512,7 @@ const Step1: React.FC = () => {
         toast.error("Enter a valid pincode (digits only, 5–10 characters).");
         return;
       }
-      if (
-        mapLat == null ||
-        mapLng == null ||
-        !Number.isFinite(mapLat) ||
-        !Number.isFinite(mapLng)
-      ) {
-        toast.error(
-          "Set the map pin or pick a place from search so latitude and longitude are saved (required for listing)."
-        );
-        return;
-      }
+      // Map pin / search is optional: coordinates are saved only when available.
       setStep(3);
       return;
     }
@@ -753,11 +743,6 @@ const Step1: React.FC = () => {
     }
     if (!localAddress?.trim() || !city?.trim() || !state?.trim() || !pincode?.trim()) {
       toast.error("Please complete all location details");
-      setStep(2);
-      return false;
-    }
-    if (mapLat == null || mapLng == null || !Number.isFinite(mapLat) || !Number.isFinite(mapLng)) {
-      toast.error("Set the map pin on the Location step.");
       setStep(2);
       return false;
     }
@@ -1245,11 +1230,11 @@ const Step1: React.FC = () => {
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Search Location * (Google Maps)
+                  Search Location <span className="font-normal text-gray-500">(optional)</span>
                 </label>
                 <GooglePlacesAutocomplete
-                  value={localAddress}
-                  onChange={(value) => setLocalAddress(value)}
+                  value={locationSearch}
+                  onChange={(value) => setLocationSearch(value)}
                   onPlaceSelected={(place) => {
                     setLocalAddress(place.address);
                     setCity(place.city);
@@ -1261,8 +1246,21 @@ const Step1: React.FC = () => {
                   placeholder="Search for your property location..."
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Start typing to see location suggestions from Google Maps
+                  Pick a suggestion to fill the fields below, or just type the address manually.
                 </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Street / Area Address *
+                </label>
+                <input
+                  value={localAddress}
+                  onChange={(e) => setLocalAddress(e.target.value)}
+                  placeholder="e.g., 12, Talwandi Main Road, near City Mall"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                  required
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1320,11 +1318,11 @@ const Step1: React.FC = () => {
             {/* Google Map Picker */}
             <div>
               <h3 className="text-lg font-semibold text-gray-800 mb-1">
-                📍 Mark Location on Map *
+                📍 Mark Location on Map <span className="text-sm font-normal text-gray-500">(optional)</span>
               </h3>
               <p className="text-xs text-gray-600 mb-3">
-                Drop the pin or use search above so latitude and longitude are saved. The Next button stays disabled
-                until address, city, state, pincode, and coordinates are all valid.
+                Dropping a pin helps tenants find the property and shows it on the map search. You can skip it and
+                continue with the address above.
               </p>
               <GoogleMapPicker
                 onLocationSelect={(location) => {
