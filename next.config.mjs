@@ -3,6 +3,17 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  async redirects() {
+    return [
+      // Co-Living category was removed; send old links/bookmarks to the home page.
+      {
+        source: "/category",
+        has: [{ type: "query", key: "category", value: "CO-LIVING" }],
+        destination: "/",
+        permanent: false,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

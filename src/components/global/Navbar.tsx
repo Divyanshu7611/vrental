@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { TbLogout } from "react-icons/tb";
 import { CgProfile } from "react-icons/cg";
 import { MdOutlineAddHomeWork, MdOutlineLocalOffer } from "react-icons/md";
-import { ChevronDown, Home, Building2, Users, Users2, Store, Info, Upload, Heart, Gift } from "lucide-react";
+import { ChevronDown, Home, Building2, Users, Store, Info, Upload, Heart, Gift } from "lucide-react";
 import Link from "next/link";
 import NotificationDropdown from "./NotificationDropdown";
 import NavbarLocationPicker from "./NavbarLocationPicker";
@@ -28,7 +28,6 @@ export default function Navbar() {
     { value: "HOSTEL", label: "Hostels", icon: <Building2 className="w-4 h-4 text-black" /> },
     { value: "PG", label: "PG", icon: <Users className="w-4 h-4 text-black" /> },
     { value: "FLAT", label: "Flats", icon: <Home className="w-4 h-4 text-black" /> },
-    { value: "CO-LIVING", label: "Co-Living", icon: <Users2 className="w-4 h-4 text-black" /> },
     { value: "SHOP", label: "Shops", icon: <Store className="w-4 h-4 text-black" /> },
   ];
 

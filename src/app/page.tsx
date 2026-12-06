@@ -27,7 +27,6 @@ import {
 } from "lucide-react";
 import { MdBedroomParent, MdApartment, MdHotel, MdStorefront } from "react-icons/md";
 import { BsHouseDoor } from "react-icons/bs";
-import { FaUsers } from "react-icons/fa";
 
 /** How many listings to preview per category on the home page. */
 const PREVIEW_COUNT = 6;
@@ -37,7 +36,6 @@ const categories = [
   { name: "HOSTEL", icon: MdHotel },
   { name: "PG", icon: BsHouseDoor },
   { name: "FLAT", icon: MdApartment },
-  { name: "CO-LIVING", icon: FaUsers },
   { name: "SHOP", icon: MdStorefront },
 ];
 

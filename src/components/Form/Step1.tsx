@@ -1132,7 +1132,6 @@ const Step1: React.FC = () => {
                     { value: "ROOM", label: "Room", icon: <Home className="w-6 h-6" /> },
                     { value: "PG", label: "PG", icon: <Building2 className="w-6 h-6" /> },
                     { value: "HOSTEL", label: "Hostel", icon: <Users className="w-6 h-6" /> },
-                    { value: "CO-LIVING", label: "Co-Living", icon: <Users2 className="w-6 h-6" /> },
                     { value: "FLAT", label: "Flat", icon: <Home className="w-6 h-6" /> },
                     { value: "SHOP", label: "Shop", icon: <Store className="w-6 h-6" /> },
                   ].map((cat) => (

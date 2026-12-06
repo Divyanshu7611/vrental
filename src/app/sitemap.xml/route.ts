@@ -30,12 +30,6 @@ export async function GET() {
       <changefreq>weekly</changefreq>
     </url>
     <url>
-      <loc>${EXTERNAL_DATA_URL}/category?category=CO-LIVING</loc>
-      <lastmod>${new Date().toISOString()}</lastmod>
-      <priority>0.8</priority>
-      <changefreq>weekly</changefreq>
-    </url>
-    <url>
       <loc>${EXTERNAL_DATA_URL}/auth</loc>
       <lastmod>${new Date().toISOString()}</lastmod>
       <priority>0.8</priority>

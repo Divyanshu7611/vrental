@@ -401,7 +401,10 @@ const EditApartment: React.FC = () => {
                     { value: "CO-LIVING", label: "Co-Living", icon: <Users2 className="w-6 h-6" /> },
                     { value: "FLAT", label: "Flat", icon: <Home className="w-6 h-6" /> },
                     { value: "SHOP", label: "Shop", icon: <Store className="w-6 h-6" /> },
-                  ].map((cat) => (
+                  ]
+                    // Co-Living is no longer offered; keep it visible only for listings already in it.
+                    .filter((cat) => cat.value !== "CO-LIVING" || selectedCategory === "CO-LIVING")
+                    .map((cat) => (
                     <button
                       key={cat.value}
                       type="button"
