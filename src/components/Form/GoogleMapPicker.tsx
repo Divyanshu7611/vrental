@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import { MapPin, Loader2 } from "lucide-react";
+import { loadGoogleMaps } from "@/lib/loadGoogleMapsPlaces";
 
 interface GoogleMapPickerProps {
   onLocationSelect: (location: {
@@ -52,44 +53,19 @@ const GoogleMapPicker: React.FC<GoogleMapPickerProps> = ({
   }, [externalLat, externalLng, map, marker]);
 
   useEffect(() => {
-    // Check if Google Maps is already loaded
-    if (window.google && window.google.maps) {
-      setIsLoaded(true);
-      void bootMap();
-      return;
-    }
-
-    // Load Google Maps script if not already loaded
-    const existingScript = document.querySelector(
-      `script[src*="maps.googleapis.com"]`
-    );
-
-    if (!existingScript) {
-      const script = document.createElement("script");
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}&libraries=places`;
-      script.async = true;
-      script.defer = true;
-
-      script.onload = () => {
+    let cancelled = false;
+    loadGoogleMaps()
+      .then(() => {
+        if (cancelled) return;
         setIsLoaded(true);
         void bootMap();
-      };
-
-      script.onerror = () => {
-        console.error("Failed to load Google Maps script");
-      };
-
-      document.head.appendChild(script);
-    } else {
-      // Script exists, wait for it to load
-      const checkGoogleMaps = setInterval(() => {
-        if (window.google && window.google.maps) {
-          clearInterval(checkGoogleMaps);
-          setIsLoaded(true);
-          void bootMap();
-        }
-      }, 100);
-    }
+      })
+      .catch((e) => {
+        console.error("Failed to load Google Maps:", e);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const initMap = (lat: number, lng: number) => {

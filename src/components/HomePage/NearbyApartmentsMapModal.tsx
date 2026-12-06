@@ -6,6 +6,7 @@ import { X, MapPin, Loader2, Navigation } from "lucide-react";
 import axios from "axios";
 import { useUserLocation, type UserLocation } from "@/context/LocationContext";
 import { filterListingsNearArea } from "@/utilis/listingAreaFilter";
+import { loadGoogleMaps } from "@/lib/loadGoogleMapsPlaces";
 /** ~100 km covers most metro areas; listings can also match saved city/state in address text */
 const NEARBY_RADIUS_KM = 100;
 
@@ -26,65 +27,6 @@ function escapeHtml(text: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-function loadGoogleMaps(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (typeof window === "undefined") {
-      reject(new Error("No window"));
-      return;
-    }
-    const w = window as Window & { google?: { maps: unknown } };
-    if (w.google?.maps) {
-      resolve();
-      return;
-    }
-    const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-    if (!key) {
-      reject(new Error("Missing NEXT_PUBLIC_GOOGLE_MAPS_API_KEY"));
-      return;
-    }
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[src*="maps.googleapis.com"]'
-    );
-    if (existing) {
-      const t = setInterval(() => {
-        const win = window as Window & { google?: { maps: unknown } };
-        if (win.google?.maps) {
-          clearInterval(t);
-          resolve();
-        }
-      }, 50);
-      setTimeout(() => {
-        clearInterval(t);
-        const win = window as Window & { google?: { maps: unknown } };
-        if (win.google?.maps) resolve();
-        else reject(new Error("Google Maps load timeout"));
-      }, 20000);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${key}`;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => {
-      const t = setInterval(() => {
-        const win = window as Window & { google?: { maps: unknown } };
-        if (win.google?.maps) {
-          clearInterval(t);
-          resolve();
-        }
-      }, 30);
-      setTimeout(() => {
-        clearInterval(t);
-        const win = window as Window & { google?: { maps: unknown } };
-        if (win.google?.maps) resolve();
-        else reject(new Error("Google Maps API not available after load"));
-      }, 15000);
-    };
-    script.onerror = () => reject(new Error("Failed to load Google Maps"));
-    document.head.appendChild(script);
-  });
 }
 
 /** Minimal typing for google.maps.Map instance */
@@ -452,9 +394,7 @@ export default function NearbyApartmentsMapModal({
       } catch (e) {
         console.error(e);
         if (!cancelled) {
-          setError(
-            e instanceof Error ? e.message : "Could not load the map. Check your API key."
-          );
+          setError("Could not load the map right now. Please try again in a moment.");
           setLoading(false);
         }
       }

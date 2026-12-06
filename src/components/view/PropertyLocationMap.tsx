@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
-import { MapPin, ExternalLink, Loader2 } from "lucide-react";
+import { MapPin, ExternalLink, Loader2, AlertCircle } from "lucide-react";
+import { loadGoogleMaps } from "@/lib/loadGoogleMapsPlaces";
 
 interface PropertyLocationMapProps {
   coordinates?: {
@@ -17,168 +18,127 @@ declare global {
   }
 }
 
+/** Fallback centre (Jaipur) used only when there are no coordinates and geocoding fails. */
+const DEFAULT_CENTER = { lat: 26.9124, lng: 75.7873 };
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function geocode(address: string): Promise<{ lat: number; lng: number } | null> {
+  return new Promise((resolve) => {
+    if (!address) {
+      resolve(null);
+      return;
+    }
+    const geocoder = new window.google.maps.Geocoder();
+    geocoder.geocode({ address }, (results: any[] | null, status: string) => {
+      if (status === "OK" && results?.[0]) {
+        const loc = results[0].geometry.location;
+        resolve({ lat: loc.lat(), lng: loc.lng() });
+      } else {
+        console.error("Geocoding failed:", status);
+        resolve(null);
+      }
+    });
+  });
+}
+
 const PropertyLocationMap: React.FC<PropertyLocationMapProps> = ({
   coordinates,
   address,
   propertyName,
 }) => {
   const mapRef = useRef<HTMLDivElement>(null);
-  const [map, setMap] = useState<any>(null);
-  const [marker, setMarker] = useState<any>(null);
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [currentLat, setCurrentLat] = useState<number>(coordinates?.latitude || 26.9124);
-  const [currentLng, setCurrentLng] = useState<number>(coordinates?.longitude || 75.7873);
-  const [isGeocoding, setIsGeocoding] = useState(false);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [position, setPosition] = useState<{ lat: number; lng: number } | null>(
+    coordinates?.latitude && coordinates?.longitude
+      ? { lat: coordinates.latitude, lng: coordinates.longitude }
+      : null
+  );
 
-  // Debug: Log received coordinates
-  useEffect(() => {
-    console.log("PropertyLocationMap received coordinates:", coordinates);
-    console.log("Address:", address);
-    if (coordinates?.latitude && coordinates?.longitude) {
-      console.log("Using stored coordinates:", coordinates.latitude, coordinates.longitude);
-      setCurrentLat(coordinates.latitude);
-      setCurrentLng(coordinates.longitude);
-    } else {
-      console.log("No coordinates found, will geocode address");
-    }
-  }, [coordinates, address]);
+  const storedLat = coordinates?.latitude;
+  const storedLng = coordinates?.longitude;
 
   useEffect(() => {
-    // Check if Google Maps is already loaded
-    if (window.google && window.google.maps) {
-      setIsLoaded(true);
-      // If no coordinates, geocode the address
-      if (!coordinates?.latitude || !coordinates?.longitude) {
-        geocodeAddress();
-      } else {
-        initMap();
+    let cancelled = false;
+
+    const run = async () => {
+      setStatus("loading");
+      try {
+        await loadGoogleMaps();
+        if (cancelled) return;
+
+        const pos =
+          storedLat && storedLng
+            ? { lat: storedLat, lng: storedLng }
+            : (await geocode(address)) ?? DEFAULT_CENTER;
+        if (cancelled || !mapRef.current) return;
+
+        setPosition(pos);
+
+        const mapInstance = new window.google.maps.Map(mapRef.current, {
+          center: pos,
+          zoom: 15,
+          mapTypeControl: true,
+          streetViewControl: true,
+          fullscreenControl: true,
+          zoomControl: true,
+        });
+
+        const markerInstance = new window.google.maps.Marker({
+          position: pos,
+          map: mapInstance,
+          title: propertyName,
+          animation: window.google.maps.Animation.DROP,
+        });
+
+        const infoWindow = new window.google.maps.InfoWindow({
+          content: `
+            <div style="padding: 10px; max-width: 250px;">
+              <h3 style="font-weight: bold; margin-bottom: 5px; color: #1a202c;">${escapeHtml(propertyName || "")}</h3>
+              <p style="color: #4a5568; font-size: 14px; margin-bottom: 10px;">${escapeHtml(address || "")}</p>
+              <a
+                href="https://www.google.com/maps?q=${pos.lat},${pos.lng}"
+                target="_blank"
+                rel="noopener noreferrer"
+                style="color: #3182ce; text-decoration: underline; font-size: 14px;"
+              >
+                Open in Google Maps →
+              </a>
+            </div>
+          `,
+        });
+
+        markerInstance.addListener("click", () => {
+          infoWindow.open(mapInstance, markerInstance);
+        });
+        infoWindow.open(mapInstance, markerInstance);
+
+        setStatus("ready");
+      } catch (e) {
+        console.error("PropertyLocationMap:", e);
+        if (!cancelled) setStatus("error");
       }
-      return;
-    }
+    };
 
-    // Load Google Maps script if not already loaded
-    const existingScript = document.querySelector(
-      `script[src*="maps.googleapis.com"]`
-    );
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [storedLat, storedLng, address, propertyName]);
 
-    if (!existingScript) {
-      const script = document.createElement("script");
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}`;
-      script.async = true;
-      script.defer = true;
-
-      script.onload = () => {
-        setIsLoaded(true);
-        // If no coordinates, geocode the address
-        if (!coordinates?.latitude || !coordinates?.longitude) {
-          geocodeAddress();
-        } else {
-          initMap();
-        }
-      };
-
-      script.onerror = () => {
-        console.error("Failed to load Google Maps script");
-      };
-
-      document.head.appendChild(script);
-    } else {
-      // Script exists, wait for it to load
-      const checkGoogleMaps = setInterval(() => {
-        if (window.google && window.google.maps) {
-          clearInterval(checkGoogleMaps);
-          setIsLoaded(true);
-          // If no coordinates, geocode the address
-          if (!coordinates?.latitude || !coordinates?.longitude) {
-            geocodeAddress();
-          } else {
-            initMap();
-          }
-        }
-      }, 100);
-    }
-  }, []);
-
-  const geocodeAddress = () => {
-    if (!window.google || !address) {
-      initMap();
-      return;
-    }
-
-    setIsGeocoding(true);
-    const geocoder = new window.google.maps.Geocoder();
-
-    geocoder.geocode({ address: address }, (results: any[], status: string) => {
-      setIsGeocoding(false);
-      if (status === "OK" && results[0]) {
-        const location = results[0].geometry.location;
-        setCurrentLat(location.lat());
-        setCurrentLng(location.lng());
-        console.log("Geocoded address:", address, "to", location.lat(), location.lng());
-      } else {
-        console.error("Geocoding failed:", status);
-      }
-      initMap();
-    });
-  };
-
-  const initMap = () => {
-    if (!mapRef.current || !window.google) return;
-
-    const lat = currentLat;
-    const lng = currentLng;
-
-    // Create map
-    const mapInstance = new window.google.maps.Map(mapRef.current, {
-      center: { lat, lng },
-      zoom: 15,
-      mapTypeControl: true,
-      streetViewControl: true,
-      fullscreenControl: true,
-      zoomControl: true,
-    });
-
-    // Create marker
-    const markerInstance = new window.google.maps.Marker({
-      position: { lat, lng },
-      map: mapInstance,
-      title: propertyName,
-      animation: window.google.maps.Animation.DROP,
-    });
-
-    // Add info window
-    const infoWindow = new window.google.maps.InfoWindow({
-      content: `
-        <div style="padding: 10px; max-width: 250px;">
-          <h3 style="font-weight: bold; margin-bottom: 5px; color: #1a202c;">${propertyName}</h3>
-          <p style="color: #4a5568; font-size: 14px; margin-bottom: 10px;">${address}</p>
-          <a 
-            href="https://www.google.com/maps?q=${lat},${lng}" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            style="color: #3182ce; text-decoration: underline; font-size: 14px;"
-          >
-            Open in Google Maps →
-          </a>
-        </div>
-      `,
-    });
-
-    // Show info window on marker click
-    markerInstance.addListener("click", () => {
-      infoWindow.open(mapInstance, markerInstance);
-    });
-
-    // Open info window by default
-    infoWindow.open(mapInstance, markerInstance);
-
-    setMap(mapInstance);
-    setMarker(markerInstance);
-  };
+  const mapsUrl = position
+    ? `https://www.google.com/maps?q=${position.lat},${position.lng}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address || "")}`;
 
   const openInGoogleMaps = () => {
-    const url = `https://www.google.com/maps?q=${currentLat},${currentLng}`;
-    window.open(url, "_blank", "noopener,noreferrer");
+    window.open(mapsUrl, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -199,7 +159,7 @@ const PropertyLocationMap: React.FC<PropertyLocationMapProps> = ({
 
       {/* Map Container */}
       <div className="relative rounded-lg overflow-hidden border-2 border-gray-200 shadow-md">
-        {!isLoaded && (
+        {status === "loading" && (
           <div className="absolute inset-0 flex items-center justify-center bg-gray-100 z-10">
             <div className="text-center">
               <Loader2 className="w-8 h-8 animate-spin text-blue-500 mx-auto mb-2" />
@@ -207,10 +167,24 @@ const PropertyLocationMap: React.FC<PropertyLocationMapProps> = ({
             </div>
           </div>
         )}
+        {status === "error" && (
+          <div className="absolute inset-0 flex items-center justify-center bg-gray-100 z-10 p-4">
+            <div className="text-center">
+              <AlertCircle className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+              <p className="text-sm text-gray-600 mb-3">The map could not be loaded.</p>
+              <button
+                onClick={openInGoogleMaps}
+                className="text-sm font-medium text-blue-600 hover:text-blue-700 underline"
+              >
+                View this address on Google Maps
+              </button>
+            </div>
+          </div>
+        )}
         <div
           ref={mapRef}
           className="w-full h-[300px] cursor-pointer"
-          onClick={openInGoogleMaps}
+          onClick={status === "ready" ? openInGoogleMaps : undefined}
         />
       </div>
 

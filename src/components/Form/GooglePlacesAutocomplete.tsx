@@ -71,6 +71,7 @@ const GooglePlacesAutocomplete: React.FC<GooglePlacesAutocompleteProps> = ({
         const places = (window as { google?: { maps?: { places?: unknown } } }).google
           ?.maps?.places as {
           Autocomplete: new (el: HTMLInputElement, opts: object) => {
+            getPlace: () => unknown;
             addListener: (ev: string, fn: () => void) => void;
           };
         };
@@ -78,16 +79,14 @@ const GooglePlacesAutocomplete: React.FC<GooglePlacesAutocompleteProps> = ({
         setIsLoaded(true);
 
         try {
-          autocompleteRef.current = new places.Autocomplete(
-            inputRef.current,
-            {
-              componentRestrictions: { country: "in" },
-              fields: ["address_components", "formatted_address", "geometry"],
-              types: ["geocode", "establishment"],
-            }
-          );
+          const autocomplete = new places.Autocomplete(inputRef.current, {
+            componentRestrictions: { country: "in" },
+            fields: ["address_components", "formatted_address", "geometry"],
+            types: ["geocode", "establishment"],
+          });
+          autocompleteRef.current = autocomplete;
 
-          autocompleteRef.current.addListener("place_changed", handlePlaceSelect);
+          autocomplete.addListener("place_changed", handlePlaceSelect);
         } catch (error) {
           console.error("Error initializing autocomplete:", error);
         }
