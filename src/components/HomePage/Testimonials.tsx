@@ -32,9 +32,9 @@ const testimonials = [
 const TestimonialSlider: React.FC = () => {
   return (
     <section className="py-10 sm:py-14 md:py-16">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-center text-black mb-6 sm:mb-10 leading-tight">
-          What Our Users Say
+      <div>
+        <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-center text-gray-900 mb-6 sm:mb-10 leading-tight">
+          What Our <span className="text-blue-600">Users Say</span>
         </h2>
 
         <Swiper
@@ -50,8 +50,8 @@ const TestimonialSlider: React.FC = () => {
         >
           {testimonials.map((testimonial, index) => (
             <SwiperSlide key={index} className="rounded-2xl">
-              <div className="shadow-lg rounded-2xl p-4 sm:p-6 flex flex-col justify-between transition duration-300 hover:shadow-xl border border-gray-200 h-full min-h-[220px] sm:min-h-0">
-                <FaQuoteLeft className="text-blue-500 text-2xl sm:text-4xl mb-3 sm:mb-4 shrink-0" />
+              <div className="bg-white shadow-sm rounded-2xl p-4 sm:p-6 flex flex-col justify-between transition-shadow duration-200 hover:shadow-md border border-gray-200 h-full min-h-[220px] sm:min-h-0">
+                <FaQuoteLeft className="text-blue-600/80 text-2xl sm:text-3xl mb-3 sm:mb-4 shrink-0" />
                 <p className="text-gray-700 italic text-sm sm:text-base leading-relaxed flex-1">{testimonial.message}</p>
                 <div className="mt-4 sm:mt-6 text-right">
                   <p className="text-base sm:text-lg font-semibold text-gray-800">{testimonial.name}</p>

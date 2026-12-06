@@ -213,9 +213,8 @@ function Hero() {
           {/* Main Heading with Animation */}
           <div className="space-y-2.5 sm:space-y-3 animate-slide-up">
             <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black leading-[1.05] sm:leading-none
-              bg-gradient-to-r from-blue-600 via-cyan-500 to-blue-600 
-              bg-clip-text text-transparent tracking-tight
-              animate-gradient-x bg-[length:200%_auto]">
+              bg-gradient-to-r from-blue-600 to-cyan-500
+              bg-clip-text text-transparent tracking-tight">
               VRENTAL
             </h1>
 

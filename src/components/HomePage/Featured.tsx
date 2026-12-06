@@ -1,55 +1,60 @@
-import { FaHome, FaMapMarkerAlt, FaWifi, FaShieldAlt, FaFileContract, FaClipboardCheck } from "react-icons/fa";
+import { Home, MapPin, Wifi, ShieldCheck, FileText, ClipboardCheck } from "lucide-react";
 
 const features = [
   {
-    icon: <FaHome className="text-blue-500 text-3xl sm:text-4xl" />,
+    icon: Home,
     title: "Diverse Property Listings",
     description: "Explore a wide range of accommodations, including rooms, hostels, PGs, flats, and co-living spaces, catering to various preferences and budgets.",
   },
   {
-    icon: <FaMapMarkerAlt className="text-blue-500 text-3xl sm:text-4xl" />,
+    icon: MapPin,
     title: "Prime Locations",
     description: "Our properties are strategically located near educational institutions, workplaces, and public transportation, ensuring convenience.",
   },
   {
-    icon: <FaWifi className="text-blue-500 text-3xl sm:text-4xl" />,
+    icon: Wifi,
     title: "Modern Amenities",
     description: "Enjoy facilities like high-speed internet, air conditioning, fully-equipped kitchens, and laundry services for a comfortable stay.",
   },
   {
-    icon: <FaShieldAlt className="text-blue-500 text-3xl sm:text-4xl" />,
+    icon: ShieldCheck,
     title: "Enhanced Security",
     description: "We prioritize your safety with secure entry systems, surveillance cameras, and well-lit premises for a secure living environment.",
   },
   {
-    icon: <FaFileContract className="text-blue-500 text-3xl sm:text-4xl" />,
+    icon: FileText,
     title: "Flexible Lease Options",
     description: "Offering various lease durations to accommodate short-term stays and long-term residencies, providing flexibility to suit your needs.",
   },
   {
-    icon: <FaClipboardCheck className="text-blue-500 text-3xl sm:text-4xl" />,
+    icon: ClipboardCheck,
     title: "Hassle-Free Booking",
     description: "Easily book your preferred rental online with a seamless and transparent process, ensuring a stress-free experience.",
   },
-  
 ];
 
 const FeaturesSection: React.FC = () => {
   return (
-    <section className="py-10 sm:py-14 md:py-16 bg-gray-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold md:text-start text-center text-black mb-6 sm:mb-10 leading-tight">
-          Our Features
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-          {features.map((feature, index) => (
-            <div key={index} className="bg-white rounded-lg shadow-md p-5 sm:p-6 flex flex-col items-center text-center">
-              {feature.icon}
-              <h3 className="text-lg sm:text-xl font-semibold text-gray-800 mt-3 sm:mt-4 leading-snug">{feature.title}</h3>
-              <p className="text-gray-600 mt-2 text-sm sm:text-base leading-relaxed">{feature.description}</p>
+    <section className="py-10 sm:py-14 md:py-16">
+      <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-center text-gray-900 mb-6 sm:mb-10 leading-tight">
+        Our <span className="text-blue-600">Features</span>
+      </h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        {features.map((feature) => {
+          const Icon = feature.icon;
+          return (
+            <div
+              key={feature.title}
+              className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 sm:p-6 transition-shadow duration-200 hover:shadow-md"
+            >
+              <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <Icon className="h-5 w-5" aria-hidden />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mt-4 leading-snug">{feature.title}</h3>
+              <p className="text-gray-600 mt-2 text-sm leading-relaxed">{feature.description}</p>
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
     </section>
   );
