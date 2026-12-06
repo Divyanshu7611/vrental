@@ -1,11 +1,30 @@
-import nodemailer from "nodemailer";
-import { hasBrevoRestApi, sendTransactionalEmail } from "@/lib/brevo";
+import nodemailer, { type Transporter } from "nodemailer";
+
+/**
+ * The one place the app sends email. Every route (OTP, register, reset password,
+ * interested/call notifications, admin reminders) calls this, and it only ever
+ * sends through nodemailer over SMTP.
+ *
+ * Configured SMTP accounts are tried in order until one succeeds:
+ *   1. HOST_NAME / EMAIL_PORT / MAIL_USER / MAIL_PASSWORD (e.g. Gmail app password)
+ *   2. BREVO_SMTP_USER / BREVO_SMTP_KEY (Brevo SMTP relay), if set
+ */
 
 interface EmailOptions {
   email: string;
   title: string;
   body?: string;
   text?: string;
+}
+
+interface SmtpAccount {
+  name: string;
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  from: string;
 }
 
 function escapeTextForHtml(s: string): string {
@@ -15,104 +34,102 @@ function escapeTextForHtml(s: string): string {
     .replace(/>/g, "&gt;");
 }
 
+function getSmtpAccounts(): SmtpAccount[] {
+  const accounts: SmtpAccount[] = [];
+
+  const host = process.env.HOST_NAME?.trim();
+  const portStr = process.env.EMAIL_PORT?.trim();
+  const user = process.env.MAIL_USER?.trim();
+  const pass = process.env.MAIL_PASSWORD?.trim();
+  if (host && portStr && user && pass) {
+    const port = parseInt(portStr, 10);
+    const secureEnv = process.env.EMAIL_SECURE?.trim().toLowerCase();
+    accounts.push({
+      name: "SMTP",
+      host,
+      port,
+      // 465 = implicit TLS; 587 = STARTTLS (secure: false, still encrypted)
+      secure: secureEnv ? secureEnv === "true" : port === 465,
+      user,
+      pass,
+      from: user,
+    });
+  }
+
+  const brevoUser = process.env.BREVO_SMTP_USER?.trim();
+  const brevoKey = process.env.BREVO_SMTP_KEY?.trim();
+  if (brevoUser && brevoKey) {
+    const port = parseInt(process.env.BREVO_SMTP_PORT || "587", 10);
+    accounts.push({
+      name: "Brevo SMTP",
+      host: process.env.BREVO_SMTP_HOST?.trim() || "smtp-relay.brevo.com",
+      port,
+      secure: port === 465,
+      user: brevoUser,
+      pass: brevoKey,
+      from: process.env.BREVO_SENDER_EMAIL?.trim() || brevoUser,
+    });
+  }
+
+  return accounts;
+}
+
+// Reuse SMTP connections across calls in the same server instance.
+const transporters = new Map<string, Transporter>();
+
+function getTransporter(account: SmtpAccount): Transporter {
+  const cacheKey = `${account.host}:${account.port}:${account.user}`;
+  let transporter = transporters.get(cacheKey);
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: account.host,
+      port: account.port,
+      secure: account.secure,
+      auth: { user: account.user, pass: account.pass },
+    });
+    transporters.set(cacheKey, transporter);
+  }
+  return transporter;
+}
+
 const mailerSender = async ({ email, title, body, text }: EmailOptions) => {
-  try {
-    const htmlContent =
-      body ??
-      (text != null && text !== ""
-        ? `<p>${escapeTextForHtml(text)}</p>`
-        : undefined);
+  const html =
+    body ??
+    (text != null && text !== "" ? `<p>${escapeTextForHtml(text)}</p>` : undefined);
 
-    if (!htmlContent) {
-      throw new Error("Email must include html body or plain text");
-    }
+  if (!html) {
+    throw new Error("Failed To Send Email: Email must include html body or plain text");
+  }
 
-    // 1) Brevo REST (API v3 key from dashboard — not the xsmtpsib SMTP password)
-    if (hasBrevoRestApi()) {
-      const res = await sendTransactionalEmail({
+  const accounts = getSmtpAccounts();
+  if (accounts.length === 0) {
+    throw new Error(
+      "Failed To Send Email: Missing email config: set HOST_NAME / EMAIL_PORT / MAIL_USER / MAIL_PASSWORD (or BREVO_SMTP_USER + BREVO_SMTP_KEY)"
+    );
+  }
+
+  const errors: string[] = [];
+
+  for (const account of accounts) {
+    try {
+      const info = await getTransporter(account).sendMail({
+        from: `"VRENTAL" <${account.from}>`,
         to: email,
         subject: title,
-        htmlContent,
-        textContent: text,
-      });
-      console.log("Brevo transactional sent:", res);
-      return;
-    }
-
-    const brevoSmtpUser = process.env.BREVO_SMTP_USER?.trim();
-    const brevoSmtpKey = process.env.BREVO_SMTP_KEY?.trim();
-
-    // 2) Brevo SMTP relay (login + xsmtpsib-… key)
-    if (brevoSmtpUser && brevoSmtpKey) {
-      const host = process.env.BREVO_SMTP_HOST?.trim() || "smtp-relay.brevo.com";
-      const port = parseInt(process.env.BREVO_SMTP_PORT || "587", 10);
-      const fromEmail =
-        process.env.BREVO_SENDER_EMAIL?.trim() || brevoSmtpUser;
-
-      const transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        auth: {
-          user: brevoSmtpUser,
-          pass: brevoSmtpKey,
-        },
-      });
-
-      await transporter.verify();
-
-      const info = await transporter.sendMail({
-        from: `"VRENTAL" <${fromEmail}>`,
-        to: email,
-        subject: title,
-        html: htmlContent,
+        html,
         text,
       });
-
-      console.log("Message sent (Brevo SMTP): %s", info.messageId);
+      console.log(`Email sent via ${account.name}: %s`, info.messageId);
       return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`Email via ${account.name} failed:`, message);
+      errors.push(`${account.name}: ${message}`);
     }
-
-    // 3) Legacy SMTP (e.g. GoDaddy)
-    const { HOST_NAME, EMAIL_PORT, MAIL_USER, MAIL_PASSWORD } = process.env;
-
-    if (!HOST_NAME || !EMAIL_PORT || !MAIL_USER || !MAIL_PASSWORD) {
-      throw new Error(
-        "Missing email config: set BREVO_API_KEY, or BREVO_SMTP_USER + BREVO_SMTP_KEY, or HOST_NAME / EMAIL_PORT / MAIL_USER / MAIL_PASSWORD"
-      );
-    }
-
-    const transporter = nodemailer.createTransport({
-      host: HOST_NAME || "smtpout.secureserver.net",
-      port: parseInt(EMAIL_PORT, 10),
-      secure: false,
-      auth: {
-        user: MAIL_USER,
-        pass: MAIL_PASSWORD,
-      },
-    });
-
-    await transporter.verify();
-
-    const info = await transporter.sendMail({
-      from: `"VRENTAL" <${MAIL_USER}>`,
-      to: email,
-      subject: title,
-      html: htmlContent,
-      text,
-    });
-
-    console.log("Message sent: %s", info.messageId);
-  } catch (error) {
-    console.error("Error In Sending Email", error);
-    if (error instanceof Error) {
-      console.error("Error details:", error.message);
-    }
-    // Preserve the underlying reason so API routes can return a useful message.
-    const details =
-      error instanceof Error && error.message ? `: ${error.message}` : "";
-    throw new Error(`Failed To Send Email${details}`);
   }
+
+  // Preserve the underlying reasons so API routes can return a useful message.
+  throw new Error(`Failed To Send Email: ${errors.join(" | ")}`);
 };
 
 export default mailerSender;
